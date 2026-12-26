@@ -44,3 +44,4 @@ if [[ $(<boot-state.log) != "BLISS_CI sys.boot_completed=1" ]]; then
     echo 'Android did not report sys.boot_completed=1 within 180 seconds; see boot-evidence.' >&2
     exit 1
 fi
+grep -aF "BlissGallery: indexed=$(wc -l < wallpapers.txt) timeout=2147483647" serial.log

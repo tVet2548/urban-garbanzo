@@ -5,7 +5,7 @@ on:
     branches: [main, "coderabbit/blissos-build-test-workflow/**"]
     paths:
       - .github/workflows/build-bliss13-7010.yml
-      - scripts/*.sh
+      - scripts/*
 
 permissions:
   contents: read
@@ -25,7 +25,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends p7zip-full squashfs-tools erofs-utils \
-            acl cpio grub-common xorriso qemu-system-x86 seabios socat ffmpeg
+            acl cpio grub-common xorriso qemu-system-x86 seabios socat ffmpeg ovmf python3-pil
           mkdir live
       - name: Remaster and verify both boot catalogs
         working-directory: live
@@ -34,6 +34,7 @@ jobs:
         working-directory: live
         run: |
           sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          bash ../scripts/theme-test.sh
           bash ../scripts/test.sh
       - name: Capture evidence even on VM failure
         if: always()
@@ -42,6 +43,8 @@ jobs:
           name: boot-evidence
           path: |
             /dev/shm/boot_*.png
+            /dev/shm/grub.png
+            live/wallpapers.txt
             live/serial.log
             live/boot-state.log
             live/source.txt

@@ -12,11 +12,24 @@ fi
 if [ ! -f /kernel ]; then
     search --no-floppy --file --set=root /kernel
 fi
-menuentry 'Dell 7010 SFF Live' {
+set gfxmode=1024x768,auto
+set vimix=(\$root)/boot/grub/vimix
+if loadfont \$vimix/dejavu_sans_16.pf2; then
+    loadfont \$vimix/terminus-14.pf2
+    insmod all_video
+    insmod gfxterm
+    insmod gfxmenu
+    insmod png
+    insmod jpeg
+    terminal_output gfxterm
+    set theme=\$vimix/theme.txt
+    export theme
+fi
+menuentry 'Dell 7010 SFF Live' --class android {
     linux /kernel $dell \$src
     initrd /initrd.img
 }
-menuentry 'QEMU Sandbox Test' {
+menuentry 'QEMU Sandbox Test' --class linux {
     linux /kernel $vm \$src
     initrd /initrd.img
 }

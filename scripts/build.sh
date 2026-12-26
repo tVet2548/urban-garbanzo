@@ -17,6 +17,11 @@ if [[ -f iso/ramdisk.img ]]; then
     mkdir ramdisk
     (cd ramdisk && gzip -dc ../iso/ramdisk.img | cpio --no-absolute-filenames -id)
 fi
+/usr/bin/python3 "$scripts/assets.py" > wallpapers.txt
+# Leave room for the gallery and for inode-preserving property edits.
+truncate -s +512M image/system.img
+e2fsck -pf image/system.img || [[ $? == 1 ]]
+resize2fs image/system.img
 bash "$scripts/boot.sh"
 sudo bash "$scripts/system.sh"
 mksquashfs image system.sfs -noappend -comp zstd -Xcompression-level 6 -processors 2 -no-progress
@@ -30,7 +35,7 @@ if [[ $container == system.efs ]]; then
 fi
 xorriso -indev base.iso -outdev "$output" "${remove[@]}" \
     -map system.sfs /system.sfs -map initrd.img /initrd.img \
-    -map grub.cfg /boot/grub/grub.cfg -map grub.cfg /efi/boot/android.cfg \
+    -map vimix /boot/grub/vimix -map grub.cfg /boot/grub/grub.cfg -map grub.cfg /efi/boot/android.cfg \
     -map isolinux.cfg /isolinux/isolinux.cfg -boot_image any replay
 xorriso -indev "$output" -report_el_torito plain > catalog.txt
 grep -E 'boot img .* BIOS +y' catalog.txt

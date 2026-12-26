@@ -1,11 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
 # Only mount the checksum-verified image in a disposable runner.
+scripts=$(realpath "$(dirname "$0")")
 mkdir root
 mount -o loop,rw,nodev,nosuid,noexec image/system.img root
 work=$PWD
 trap 'cd "$work" && umount root' EXIT
 cd root
+install -d -m 0755 system/media/wallpapers/pixel
+install -o 0 -g 0 -m 0644 ../pixel/*.jpg system/media/wallpapers/pixel/
+install -o 0 -g 0 -m 0644 "$scripts/gallery.sh" system/etc/bliss-gallery.sh
+find system -iname '*Phonesky*.apk' -o -iname '*vending*.apk' | grep .
 for lib in lib lib64; do
     test -s "system/$lib/libndk_translation.so"
     test -e "system/vendor/$lib/dri/crocus_dri.so" || test -L "system/vendor/$lib/dri/crocus_dri.so"
@@ -45,6 +50,13 @@ cat ../patched > "$rc"
 # Android init writes the real completion state to the VM serial port.
 # Diagnostics are enabled only by the QEMU menu entry.
 cat >> "$rc" <<'EOF'
+
+on property:sys.boot_completed=1
+    exec_background u:r:shell:s0 shell shell -- /system/bin/sh /system/etc/bliss-gallery.sh
+
+on property:sys.boot_completed=1 && property:ro.adb.secure=1
+    setprop service.adb.tcp.port 5555
+    restart adbd
 
 on property:ro.boot.bliss_ci=1 && property:init.svc.logd=running
     start bliss-ci-logcat
