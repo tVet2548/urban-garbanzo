@@ -43,6 +43,7 @@ jobs:
           path: |
             /dev/shm/boot_*.png
             live/serial.log
+            live/boot-state.log
             live/source.txt
             live/catalog.txt
           retention-days: 7

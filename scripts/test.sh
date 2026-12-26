@@ -15,7 +15,7 @@ monitor() {
 }
 qemu-system-x86_64 "${accel[@]}" -machine q35 -cpu IvyBridge -smp 4 -m "$memory" \
     -vga none -device virtio-vga -nic user,model=e1000e -display none \
-    -cdrom bliss13-7010-ultimate.iso -boot d -no-reboot -serial file:serial.log \
+    -cdrom bliss13-7010-ultimate.iso -boot d -no-reboot -serial file:serial.log -serial file:boot-state.log \
     -monitor unix:/dev/shm/qemu.sock,server,nowait &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true; wait "$pid" || true' EXIT
@@ -40,7 +40,7 @@ for mark in 30 60 90 120 150 180; do
     rm "$frame.ppm"
 done
 grep -aq 'Live nomodeset: switching root' serial.log
-if ! grep -aqxE $'BLISS_CI sys\\.boot_completed=1\r?' serial.log; then
+if [[ $(<boot-state.log) != "BLISS_CI sys.boot_completed=1" ]]; then
     echo 'Android did not report sys.boot_completed=1 within 180 seconds; see boot-evidence.' >&2
     exit 1
 fi
