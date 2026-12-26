@@ -57,6 +57,7 @@ sed '/^on early-init$/a\    export MESA_LOADER_DRIVER_OVERRIDE crocus' "$rc" > .
 cat > "$rc" <<'EOF'
 
 on property:sys.boot_completed=1
+    exec_background u:r:init:s0 media_rw media_rw -- /system/bin/sh /system/etc/bliss-gallery.sh copy
     exec_background u:r:shell:s0 shell shell -- /system/bin/sh /system/etc/bliss-gallery.sh
 
 on property:sys.boot_completed=1 && property:ro.adb.secure=1
@@ -66,7 +67,7 @@ on property:sys.boot_completed=1 && property:ro.adb.secure=1
 on property:ro.boot.bliss_ci=1 && property:init.svc.logd=running
     start bliss-ci-logcat
 
-service bliss-ci-logcat /system/bin/logcat -b all -v threadtime -f /dev/ttyS0
+service bliss-ci-logcat /system/bin/logcat -b all -v threadtime -f /dev/ttyS0 BlissGallery:I ActivityTaskManager:I AndroidRuntime:E *:W
     class late_start
     disabled
     oneshot
