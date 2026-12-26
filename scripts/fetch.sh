@@ -3,7 +3,7 @@ set -euo pipefail
 # Run in an empty working directory. Never trust a "latest" redirect across majors.
 path=blissos-x86/Official/BlissOS16
 get() {
-    curl --proto '=https' -fsSL --retry 4 --connect-timeout 30 "$@"
+    curl --proto '=https' -fsSL --retry 4 --retry-all-errors --connect-timeout 30 --speed-limit 1024 --speed-time 60 "$@"
 }
 flavor=Gapps
 name=Bliss-v16.9.7-x86_64-OFFICIAL-gapps-20241011.iso
