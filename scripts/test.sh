@@ -30,12 +30,17 @@ monitor 'sendkey down'
 sleep .25
 monitor 'sendkey ret'
 start=$SECONDS
-for mark in 15 30 45 60 80; do
+for mark in 30 60 90 120 150 180; do
     remaining=$((start + mark - SECONDS))
     if ((remaining > 0)); then sleep "$remaining"; fi
+    kill -0 "$pid"
     frame=/dev/shm/boot_${mark}s
     monitor "screendump $frame.ppm"
     ffmpeg -nostdin -loglevel error -y -i "$frame.ppm" -frames:v 1 "$frame.png"
     rm "$frame.ppm"
 done
 grep -aq 'Live nomodeset: switching root' serial.log
+if ! grep -aqxF 'BLISS_CI sys.boot_completed=1' serial.log; then
+    echo 'Android did not report sys.boot_completed=1 within 180 seconds; see boot-evidence.' >&2
+    exit 1
+fi

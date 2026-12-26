@@ -38,6 +38,22 @@ grep -q '^on early-init$' "$rc"
 grep -q 'set_property ro.hardware.vulkan intel_hasvk' "$hal"
 sed '/^on early-init$/a\    export MESA_LOADER_DRIVER_OVERRIDE crocus' "$rc" > ../patched
 cat ../patched > "$rc"
+# Android init writes the real completion state to the VM serial port.
+# Diagnostics are enabled only by the QEMU menu entry.
+cat >> "$rc" <<'EOF'
+
+on property:ro.boot.bliss_ci=1 && property:init.svc.logd=running
+    start bliss-ci-logcat
+
+service bliss-ci-logcat /system/bin/logcat -b all -v threadtime -f /dev/ttyS0
+    class late_start
+    disabled
+    oneshot
+    seclabel u:r:init:s0
+
+on property:ro.boot.bliss_ci=1 && property:sys.boot_completed=1
+    write /dev/ttyS0 "\nBLISS_CI sys.boot_completed=1\n"
+EOF
 sed -E '/^function init_egl\(\)/, /^}/ { /^\{/a\
     ANGLE=0
 }

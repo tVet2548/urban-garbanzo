@@ -2,7 +2,7 @@
 set -euo pipefail
 common='root=/dev/ram0 quiet SRC= DATA='
 dell="$common VIRT_WIFI=1 GRALLOC=gbm HWC=drm FORCE_GLES=3.0"
-vm="$common nomodeset console=ttyS0,115200 console=tty0"
+vm="root=/dev/ram0 SRC= DATA= nomodeset androidboot.bliss_ci=1 console=ttyS0,115200 console=tty0"
 cat > grub.cfg <<EOF
 set default=0
 set timeout=3
@@ -56,6 +56,7 @@ sed -i '
             */usb*/*|*/block/sr*) ;;\
             *) continue ;;\
         esac
+/echo 0 0 0 0 > \/proc\/sys\/kernel\/printk/s/^/grep -qw androidboot.bliss_ci=1 \/proc\/cmdline || /
 /^export ANDROID_ROOT=/i\
         if grep -q nomodeset /proc/cmdline; then echo "Live nomodeset: switching root" > /dev/ttyS0; fi
 s/^mount_data$/mount -t tmpfs -o mode=0771 tmpfs data || exit 1/
