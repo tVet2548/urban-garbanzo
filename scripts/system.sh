@@ -74,7 +74,6 @@ service bliss-ci-logcat /system/bin/logcat -b all -v threadtime -f /dev/ttyS0
 
 on property:ro.boot.bliss_ci=1 && property:sys.boot_completed=1
     write /dev/ttyS1 "BLISS_CI sys.boot_completed=1"
-    exec_background u:r:shell:s0 shell shell -- /system/bin/am start --user 0 -a android.intent.action.MAIN -c android.intent.category.HOME -n com.android.launcher3/.uioverrides.QuickstepLauncher
 EOF
 cat ../patched >> "$rc"
 sed -E '/^function init_egl\(\)/, /^}/ { /^\{/a\
