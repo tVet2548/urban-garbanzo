@@ -1,7 +1,9 @@
 """Fetch static assets from fixed upstream revisions, without running their code."""
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+import shutil
 import subprocess
+from threading import Lock
 
 from PIL import Image
 
@@ -19,10 +21,31 @@ SETS = {
 }
 
 
+fetch_lock = Lock()
+
+
 def download(source, dest):
-    subprocess.run(["curl", "--proto", "=https", "-fsSL", "--retry", "4",
-                    "--max-time", "90", "--max-filesize", "40000000",
-                    f"https://raw.githubusercontent.com/{source}", "-o", dest], check=True)
+    owner, repo, revision, path = source.split("/", 3)
+    cache = Path("asset-cache") / revision
+    if not cache.exists():
+        result = subprocess.run(["curl", "--proto", "=https", "-fsSL", "--retry", "2",
+                                 "--max-time", "90", "--max-filesize", "40000000",
+                                 f"https://raw.githubusercontent.com/{source}", "-o", dest])
+        if result.returncode == 0:
+            return
+    # A raw CDN outage must not change the asset revision. Share one checkout
+    # across workers and publish it only once the pinned revision is ready.
+    with fetch_lock:
+        if not cache.exists():
+            tmp = cache.with_suffix(".tmp")
+            subprocess.run(["git", "init", "-q", tmp], check=True)
+            git = ["git", "-C", tmp]
+            subprocess.run(git + ["fetch", "--depth=1", f"https://github.com/{owner}/{repo}.git",
+                                  revision], check=True)
+            subprocess.run(git + ["checkout", revision, "--", path.split("/")[0]
+                                  if owner == "osmanonurkoc" else "."], check=True)
+            tmp.rename(cache)
+    shutil.copyfile(cache / path, dest)
 
 
 def wallpaper(pair):
