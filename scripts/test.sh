@@ -40,7 +40,7 @@ for mark in 30 60 90 120 150 180; do
     rm "$frame.ppm"
 done
 grep -aq 'Live nomodeset: switching root' serial.log
-if ! grep -aqxF 'BLISS_CI sys.boot_completed=1' serial.log; then
+if ! grep -aqxE $'BLISS_CI sys\\.boot_completed=1\r?' serial.log; then
     echo 'Android did not report sys.boot_completed=1 within 180 seconds; see boot-evidence.' >&2
     exit 1
 fi
