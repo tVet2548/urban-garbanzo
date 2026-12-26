@@ -35,6 +35,7 @@ jobs:
         run: |
           sudo setfacl -m "u:$(id -un):rw" /dev/kvm
           bash ../scripts/theme-test.sh
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
           bash ../scripts/test.sh
       - name: Capture evidence even on VM failure
         if: always()
