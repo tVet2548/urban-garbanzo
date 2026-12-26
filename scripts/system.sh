@@ -35,6 +35,10 @@ ro.product.cpu.abilist=x86_64,x86,arm64-v8a,armeabi-v7a,armeabi
 ro.product.cpu.abilist32=x86,armeabi-v7a,armeabi
 ro.product.cpu.abilist64=x86_64,arm64-v8a
 EOF
+    if [[ $prop == system/build.prop ]]; then
+        sed -i '/^ro\.adb\.secure=/d' ../props
+        echo 'ro.adb.secure=1' >> ../props
+    fi
     cat ../props > "$prop"
     cmp ../props "$prop"
 done
