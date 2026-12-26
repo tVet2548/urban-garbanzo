@@ -50,10 +50,11 @@ hal=system/etc/init.sh
 grep -q '^on early-init$' "$rc"
 grep -q 'set_property ro.hardware.vulkan intel_hasvk' "$hal"
 sed '/^on early-init$/a\    export MESA_LOADER_DRIVER_OVERRIDE crocus' "$rc" > ../patched
-cat ../patched > "$rc"
+# Register these triggers before Bliss's synchronous init.sh bootcomplete
+# action, which can occupy init for over 90 seconds on a fresh GApps boot.
 # Android init writes the real completion state to the VM serial port.
 # Diagnostics are enabled only by the QEMU menu entry.
-cat >> "$rc" <<'EOF'
+cat > "$rc" <<'EOF'
 
 on property:sys.boot_completed=1
     exec_background u:r:shell:s0 shell shell -- /system/bin/sh /system/etc/bliss-gallery.sh
@@ -75,6 +76,7 @@ on property:ro.boot.bliss_ci=1 && property:sys.boot_completed=1
     write /dev/ttyS1 "BLISS_CI sys.boot_completed=1"
     exec_background u:r:shell:s0 shell shell -- /system/bin/am start --user 0 -a android.intent.action.MAIN -c android.intent.category.HOME -n com.android.launcher3/.uioverrides.QuickstepLauncher
 EOF
+cat ../patched >> "$rc"
 sed -E '/^function init_egl\(\)/, /^}/ { /^\{/a\
     ANGLE=0
 }
