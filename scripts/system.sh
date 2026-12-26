@@ -17,14 +17,18 @@ for feature in system/vendor/etc/permissions/android.*.vulkan.*.xml; do
     mv "$feature" "$feature.disabled"
 done
 
+# Android init skips ABI list derivation if the combined key is preset.
+# Supply both per-bitness lists alongside it so both Zygotes can start.
 # Update existing inodes to retain permissions and SELinux labels.
 for prop in system/build.prop system/vendor/build.prop; do
     test -s "$prop"
-    awk '!/^(ro\.dalvik\.vm\.native\.bridge|ro\.enable\.native\.bridge\.exec|ro\.product\.cpu\.abilist)=/' "$prop" > ../props
+    awk '!/^(ro\.dalvik\.vm\.native\.bridge|ro\.enable\.native\.bridge\.exec|ro\.product\.cpu\.abilist(32|64)?)=/' "$prop" > ../props
     cat >> ../props <<'EOF'
 ro.dalvik.vm.native.bridge=libndk_translation.so
 ro.enable.native.bridge.exec=1
 ro.product.cpu.abilist=x86_64,x86,arm64-v8a,armeabi-v7a,armeabi
+ro.product.cpu.abilist32=x86,armeabi-v7a,armeabi
+ro.product.cpu.abilist64=x86_64,arm64-v8a
 EOF
     cat ../props > "$prop"
     cmp ../props "$prop"
