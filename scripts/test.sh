@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+set -euo pipefail
+accel=(-enable-kvm)
+memory=6144
+if [[ ${1:-} == --tcg ]]; then
+    accel=(-accel tcg)
+    memory=4096
+else
+    test -c /dev/kvm
+fi
+socket=/dev/shm/qemu.sock
+test ! -e "$socket"
+monitor() {
+    printf '%s\n' "$1" | socat -T 2 - "UNIX-CONNECT:$socket" > monitor.log
+}
+qemu-system-x86_64 "${accel[@]}" -machine q35 -cpu IvyBridge -smp 4 -m "$memory" \
+    -vga none -device virtio-vga -nic user,model=e1000e -display none \
+    -cdrom bliss13-7010-ultimate.iso -boot d -no-reboot -serial file:serial.log \
+    -monitor unix:/dev/shm/qemu.sock,server,nowait &
+pid=$!
+trap 'kill "$pid" 2>/dev/null || true; wait "$pid" || true' EXIT
+# Wait for ISOLINUX to paint the actual menu before sending keystrokes.
+for ((i=0; i<300; i++)); do
+    kill -0 "$pid"
+    if grep -aq 'QEMU Sandbox' serial.log 2>/dev/null; then break; fi
+    sleep .1
+done
+grep -aq 'QEMU Sandbox' serial.log
+monitor 'sendkey down'
+sleep .25
+monitor 'sendkey ret'
+start=$SECONDS
+for mark in 15 30 45 60 80; do
+    remaining=$((start + mark - SECONDS))
+    if ((remaining > 0)); then sleep "$remaining"; fi
+    frame=/dev/shm/boot_${mark}s
+    monitor "screendump $frame.ppm"
+    ffmpeg -nostdin -loglevel error -y -i "$frame.ppm" -frames:v 1 "$frame.png"
+    rm "$frame.ppm"
+done
+grep -aq 'Live nomodeset: switching root' serial.log

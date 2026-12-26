@@ -1,0 +1,57 @@
+name: Bliss 13 - OptiPlex 7010 Live
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, "coderabbit/blissos-build-test-workflow/**"]
+    paths:
+      - .github/workflows/build-bliss13-7010.yml
+      - scripts/*.sh
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install build and VM tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends p7zip-full squashfs-tools erofs-utils \
+            acl cpio grub-common xorriso qemu-system-x86 seabios socat ffmpeg
+          mkdir live
+      - name: Remaster and verify both boot catalogs
+        working-directory: live
+        run: bash ../scripts/build.sh
+      - name: Boot QEMU Sandbox Test
+        working-directory: live
+        run: |
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          bash ../scripts/test.sh
+      - name: Capture evidence even on VM failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: boot-evidence
+          path: |
+            /dev/shm/boot_*.png
+            live/serial.log
+            live/source.txt
+            live/catalog.txt
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bliss13-7010-ultimate
+          path: |
+            live/bliss13-7010-ultimate.iso
+            live/bliss13-7010-ultimate.iso.sha256
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7

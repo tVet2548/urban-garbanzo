@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+set -euo pipefail
+# Only mount the checksum-verified image in a disposable runner.
+mkdir root
+mount -o loop,rw,nodev,nosuid,noexec image/system.img root
+work=$PWD
+trap 'cd "$work" && umount root' EXIT
+cd root
+for lib in lib lib64; do
+    test -s "system/$lib/libndk_translation.so"
+    test -e "system/vendor/$lib/dri/crocus_dri.so" || test -L "system/vendor/$lib/dri/crocus_dri.so"
+    test -s "system/vendor/$lib/hw/gralloc.gbm.so"
+done
+# Do not advertise Vulkan features to PackageManager. Leave the VM's
+# software HAL available for the stock nomodeset path.
+for feature in system/vendor/etc/permissions/android.*.vulkan.*.xml; do
+    mv "$feature" "$feature.disabled"
+done
+
+# Update existing inodes to retain permissions and SELinux labels.
+for prop in system/build.prop system/vendor/build.prop; do
+    test -s "$prop"
+    awk '!/^(ro\.dalvik\.vm\.native\.bridge|ro\.enable\.native\.bridge\.exec|ro\.product\.cpu\.abilist)=/' "$prop" > ../props
+    cat >> ../props <<'EOF'
+ro.dalvik.vm.native.bridge=libndk_translation.so
+ro.enable.native.bridge.exec=1
+ro.product.cpu.abilist=x86_64,x86,arm64-v8a,armeabi-v7a,armeabi
+EOF
+    cat ../props > "$prop"
+    cmp ../props "$prop"
+done
+
+# Android init exports the override before zygote. Keep the VM on the stock
+# nomodeset software EGL path; avoid selecting hasvk on Ivy Bridge.
+rc=init.bliss_x86_64.rc
+hal=system/etc/init.sh
+grep -q '^on early-init$' "$rc"
+grep -q 'set_property ro.hardware.vulkan intel_hasvk' "$hal"
+sed '/^on early-init$/a\    export MESA_LOADER_DRIVER_OVERRIDE crocus' "$rc" > ../patched
+cat ../patched > "$rc"
+sed -E '/^function init_egl\(\)/, /^}/ { /^\{/a\
+    ANGLE=0
+}
+s/set_property ro.hardware.vulkan (intel_hasvk|intel)$/set_property ro.hardware.vulkan none/' "$hal" > ../patched
+cat ../patched > "$hal"
+bash -n "$hal"
+cd ..
