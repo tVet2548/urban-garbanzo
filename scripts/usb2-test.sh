@@ -65,7 +65,14 @@ while (( SECONDS - start < 900 )); do
         ffmpeg -nostdin -loglevel error -y -i "/dev/shm/usb2-${next}s.ppm" "/dev/shm/usb2-${next}s.png"
         next=$((next + 60))
     fi
-    if [[ $(<usb2-boot-state.log) == 'BLISS_CI sys.boot_completed=1' ]] &&
+    if [[ $(grep -acF 'Cmdline: /system/bin/surfaceflinger' usb2-serial.log || true) -ge 3 ]]; then
+        monitor 'screendump /dev/shm/usb2-failure.ppm'
+        ffmpeg -nostdin -loglevel error -y -i /dev/shm/usb2-failure.ppm /dev/shm/usb2-failure.png
+        echo 'SurfaceFlinger crashed repeatedly; inspect usb2-serial.log' | tee usb2-result.txt >&2
+        exit 1
+    fi
+    # UEFI firmware may also write to this serial port before Android init.
+    if grep -aFq 'BLISS_CI sys.boot_completed=1' usb2-boot-state.log &&
        grep -aFq "BlissGallery: indexed=$(wc -l < wallpapers.txt) timeout=2147483647" usb2-serial.log; then
         monitor 'screendump /dev/shm/usb2-complete.ppm'
         ffmpeg -nostdin -loglevel error -y -i /dev/shm/usb2-complete.ppm /dev/shm/usb2-complete.png

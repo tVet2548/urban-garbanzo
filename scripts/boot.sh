@@ -35,6 +35,7 @@ menuentry 'QEMU Sandbox Test' --class linux {
     initrd /initrd.img
 }
 menuentry 'Dell 7010 Live - safe graphics' --class android {
+    set gfxpayload=keep
     linux /kernel $safe \$src
     initrd /initrd.img
 }
