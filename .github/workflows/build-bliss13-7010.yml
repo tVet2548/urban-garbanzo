@@ -37,6 +37,11 @@ jobs:
           bash ../scripts/theme-test.sh
           sudo setfacl -m "u:$(id -un):rw" /dev/kvm
           bash ../scripts/test.sh
+      - name: Boot safe graphics from a throttled USB 2.0 device
+        working-directory: live
+        run: |
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          bash ../scripts/usb2-test.sh
       - name: Capture evidence even on VM failure
         if: always()
         uses: actions/upload-artifact@v4
@@ -45,9 +50,13 @@ jobs:
           path: |
             /dev/shm/boot_*.png
             /dev/shm/grub.png
+            /dev/shm/usb2-*.png
             live/wallpapers.txt
             live/serial.log
             live/boot-state.log
+            live/usb2-serial.log
+            live/usb2-boot-state.log
+            live/usb2-result.txt
             live/source.txt
             live/catalog.txt
           retention-days: 7

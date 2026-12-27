@@ -67,6 +67,9 @@ on property:sys.boot_completed=1 && property:ro.adb.secure=1
 on property:ro.boot.bliss_ci=1 && property:init.svc.logd=running
     start bliss-ci-logcat
 
+on property:ro.boot.bliss_safe=1 && property:init.svc.logd=running
+    start bliss-ci-logcat
+
 service bliss-ci-logcat /system/bin/logcat -b all -v threadtime -f /dev/ttyS0 BlissGallery:I ActivityTaskManager:I AndroidRuntime:E *:W
     class late_start
     disabled
@@ -74,6 +77,9 @@ service bliss-ci-logcat /system/bin/logcat -b all -v threadtime -f /dev/ttyS0 Bl
     seclabel u:r:init:s0
 
 on property:ro.boot.bliss_ci=1 && property:sys.boot_completed=1
+    write /dev/ttyS1 "BLISS_CI sys.boot_completed=1"
+
+on property:ro.boot.bliss_safe=1 && property:sys.boot_completed=1
     write /dev/ttyS1 "BLISS_CI sys.boot_completed=1"
 EOF
 cat ../patched >> "$rc"

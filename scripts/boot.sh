@@ -3,6 +3,7 @@ set -euo pipefail
 common='root=/dev/ram0 quiet SRC= DATA='
 dell="$common VIRT_WIFI=1 GRALLOC=gbm HWC=drm FORCE_GLES=3.0"
 vm="root=/dev/ram0 SRC= DATA= nomodeset androidboot.bliss_ci=1 console=ttyS0,115200 console=tty0"
+safe="$common VIRT_WIFI=1 nomodeset androidboot.bliss_safe=1 console=ttyS0,115200 console=tty0"
 cat > grub.cfg <<EOF
 set default=0
 set timeout=3
@@ -33,6 +34,10 @@ menuentry 'QEMU Sandbox Test' --class linux {
     linux /kernel $vm \$src
     initrd /initrd.img
 }
+menuentry 'Dell 7010 Live - safe graphics' --class android {
+    linux /kernel $safe \$src
+    initrd /initrd.img
+}
 EOF
 grub-script-check grub.cfg
 
@@ -50,6 +55,10 @@ label sandbox
     menu label QEMU Sandbox Test
     kernel /kernel
     append initrd=/initrd.img $vm
+label safe
+    menu label Dell 7010 Live - safe graphics
+    kernel /kernel
+    append initrd=/initrd.img $safe
 EOF
 
 # Keep original initramfs metadata; replace just init with a final newc entry.
@@ -69,7 +78,7 @@ sed -i '
             */usb*/*|*/block/sr*) ;;\
             *) continue ;;\
         esac
-/echo 0 0 0 0 > \/proc\/sys\/kernel\/printk/s/^/grep -qw androidboot.bliss_ci=1 \/proc\/cmdline || /
+/echo 0 0 0 0 > \/proc\/sys\/kernel\/printk/s/^/grep -qE "androidboot.bliss_(ci|safe)=1" \/proc\/cmdline || /
 /^export ANDROID_ROOT=/i\
         if grep -q nomodeset /proc/cmdline; then echo "Live nomodeset: switching root" > /dev/ttyS0; fi
 s/^mount_data$/mount -t tmpfs -o mode=0771 tmpfs data || exit 1/
