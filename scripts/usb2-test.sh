@@ -3,18 +3,28 @@ set -euo pipefail
 
 # Exercise the same read-only ISO through an emulated USB 2 controller. The
 # rate is a representative slow reader, not a measurement of the user's card.
-socket=/dev/shm/usb2-qemu.sock
+video=${1:-std}
+case "$video" in
+    std) video_args=(-vga std) ;;
+    virtio) video_args=(-vga none -device virtio-vga) ;;
+    *) echo "Unsupported video device: $video" >&2; exit 2 ;;
+esac
+prefix=/dev/shm/usb2-$video
+socket=$prefix.sock
+serial=usb2-$video-serial.log
+boot_state=usb2-$video-boot-state.log
+result=usb2-$video-result.txt
 test -c /dev/kvm
 test ! -e "$socket"
-cp /usr/share/OVMF/OVMF_VARS_4M.fd usb2-vars.fd
+cp /usr/share/OVMF/OVMF_VARS_4M.fd "usb2-$video-vars.fd"
 qemu-system-x86_64 -enable-kvm -machine q35 -cpu IvyBridge -smp 4 -m 6144 \
-    -display none -vga std -nic user,model=e1000e -no-reboot \
+    -display none "${video_args[@]}" -nic user,model=e1000e -no-reboot \
     -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
-    -drive if=pflash,format=raw,file=usb2-vars.fd \
+    -drive "if=pflash,format=raw,file=usb2-$video-vars.fd" \
     -device usb-ehci,id=ehci \
     -drive if=none,id=stick,format=raw,readonly=on,file=bliss13-7010-ultimate.iso,throttling.bps-read=5242880 \
     -device usb-storage,bus=ehci.0,drive=stick,bootindex=1 \
-    -serial file:usb2-serial.log -serial file:usb2-boot-state.log \
+    -serial "file:$serial" -serial "file:$boot_state" \
     -monitor "unix:$socket,server,nowait" &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true; wait "$pid" || true' EXIT
@@ -29,10 +39,11 @@ for ((i=0; i<240; i++)); do
     sleep .25
     kill -0 "$pid"
     [[ -S $socket ]] || continue
-    monitor 'screendump /dev/shm/usb2-menu.ppm'
-    if /usr/bin/python3 - <<'PY'
+    monitor "screendump $prefix-menu.ppm"
+    if /usr/bin/python3 - "$prefix-menu.ppm" <<'PY'
 from PIL import Image, ImageChops, ImageStat
-with Image.open('/dev/shm/usb2-menu.ppm') as image:
+import sys
+with Image.open(sys.argv[1]) as image:
     frame = image.resize((64, 48))
 with Image.open('vimix/background.jpg') as image:
     ref = image.resize((64, 48))
@@ -51,8 +62,8 @@ monitor 'sendkey down'
 sleep .2
 monitor 'sendkey down'
 sleep .2
-monitor 'screendump /dev/shm/usb2-selected.ppm'
-ffmpeg -nostdin -loglevel error -y -i /dev/shm/usb2-selected.ppm /dev/shm/usb2-selected.png
+monitor "screendump $prefix-selected.ppm"
+ffmpeg -nostdin -loglevel error -y -i "$prefix-selected.ppm" "$prefix-selected.png"
 monitor 'sendkey ret'
 start=$SECONDS
 next=60
@@ -61,24 +72,24 @@ while (( SECONDS - start < 900 )); do
     kill -0 "$pid"
     elapsed=$((SECONDS - start))
     if (( elapsed >= next )); then
-        monitor "screendump /dev/shm/usb2-${next}s.ppm"
-        ffmpeg -nostdin -loglevel error -y -i "/dev/shm/usb2-${next}s.ppm" "/dev/shm/usb2-${next}s.png"
+        monitor "screendump $prefix-${next}s.ppm"
+        ffmpeg -nostdin -loglevel error -y -i "$prefix-${next}s.ppm" "$prefix-${next}s.png"
         next=$((next + 60))
     fi
-    if [[ $(grep -acF 'Cmdline: /system/bin/surfaceflinger' usb2-serial.log || true) -ge 3 ]]; then
-        monitor 'screendump /dev/shm/usb2-failure.ppm'
-        ffmpeg -nostdin -loglevel error -y -i /dev/shm/usb2-failure.ppm /dev/shm/usb2-failure.png
-        echo 'SurfaceFlinger crashed repeatedly; inspect usb2-serial.log' | tee usb2-result.txt >&2
+    if [[ $(grep -acF 'Cmdline: /system/bin/surfaceflinger' "$serial" || true) -ge 3 ]]; then
+        monitor "screendump $prefix-failure.ppm"
+        ffmpeg -nostdin -loglevel error -y -i "$prefix-failure.ppm" "$prefix-failure.png"
+        echo "SurfaceFlinger crashed repeatedly; inspect $serial" | tee "$result" >&2
         exit 1
     fi
     # UEFI firmware may also write to this serial port before Android init.
-    if grep -aFq 'BLISS_CI sys.boot_completed=1' usb2-boot-state.log &&
-       grep -aFq "BlissGallery: indexed=$(wc -l < wallpapers.txt) timeout=2147483647" usb2-serial.log; then
-        monitor 'screendump /dev/shm/usb2-complete.ppm'
-        ffmpeg -nostdin -loglevel error -y -i /dev/shm/usb2-complete.ppm /dev/shm/usb2-complete.png
-        printf 'USB 2.0 emulation: boot and gallery completed in %s seconds\n' "$elapsed" | tee usb2-result.txt
+    if grep -aFq 'BLISS_CI sys.boot_completed=1' "$boot_state" &&
+       grep -aFq "BlissGallery: indexed=$(wc -l < wallpapers.txt) timeout=2147483647" "$serial"; then
+        monitor "screendump $prefix-complete.ppm"
+        ffmpeg -nostdin -loglevel error -y -i "$prefix-complete.ppm" "$prefix-complete.png"
+        printf 'USB 2.0 emulation: boot and gallery completed in %s seconds\n' "$elapsed" | tee "$result"
         exit 0
     fi
 done
-echo 'USB 2.0 emulation did not complete boot and gallery within 900 seconds' | tee usb2-result.txt >&2
+echo 'USB 2.0 emulation did not complete boot and gallery within 900 seconds' | tee "$result" >&2
 exit 1
