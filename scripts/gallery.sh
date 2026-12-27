@@ -11,7 +11,9 @@ if [ "$1" = copy ]; then
     dir=/data/media/0/Pictures/Pixel_Wallpapers
     umask 007
     mkdir -p "$dir"
+    rm -f "$dir/.bliss-copy-complete"
     cp /system/media/wallpapers/pixel/*.jpg "$dir/"
+    touch "$dir/.bliss-copy-complete"
     log -t BlissGallery copied
     exit 0
 fi
@@ -21,7 +23,9 @@ settings put system screen_off_timeout 2147483647
 settings put global stay_on_while_plugged_in 7
 set -- /system/media/wallpapers/pixel/*.jpg
 expected=$#
-for _ in $(seq 1 45); do
+for _ in $(seq 1 900); do
+    # A file can appear in FUSE before its contents have finished copying.
+    [ -f "$dir/.bliss-copy-complete" ] || { sleep 1; continue; }
     set -- "$dir"/*.jpg
     [ "$#" -eq "$expected" ] && break
     sleep 1
