@@ -10,11 +10,13 @@ cd root
 install -d -m 0755 system/media/wallpapers/pixel
 install -o 0 -g 0 -m 0644 ../pixel/*.jpg system/media/wallpapers/pixel/
 install -o 0 -g 0 -m 0644 "$scripts/gallery.sh" system/etc/bliss-gallery.sh
+install -d -m 0755 system/etc/bliss-media-check
+install -m 0644 ../media-check/{check.jar,sample.mp4,sample.gif} system/etc/bliss-media-check/
 find system -iname '*Phonesky*.apk' -o -iname '*vending*.apk' | grep .
 for lib in lib lib64; do
     test -s "system/$lib/libndk_translation.so"
     test -e "system/vendor/$lib/dri/crocus_dri.so" || test -L "system/vendor/$lib/dri/crocus_dri.so"
-    test -s "system/vendor/$lib/hw/gralloc.gbm.so"
+    test -s "system/vendor/$lib/hw/gralloc.minigbm.so"
 done
 # Do not advertise Vulkan features to PackageManager. Leave the VM's
 # software HAL available for the stock nomodeset path.
@@ -48,13 +50,23 @@ done
 rc=init.bliss_x86_64.rc
 hal=system/etc/init.sh
 grep -q '^on early-init$' "$rc"
+# shellcheck disable=SC2016 # Match the literal stock Android shell expression.
+grep -Fq 'set_property debug.stagefright.ccodec $CODEC2_LEVEL' "$hal"
+grep -Fq 'set_property media.sf.hwaccel 0' "$hal"
+# shellcheck disable=SC2016 # Match the literal stock Android shell expression.
+grep -Fq 'set_property ro.hardware.audio.primary ${AUDIO_PRIMARY:-x86}' "$hal"
+test -s system/vendor/lib64/hw/hwcomposer.drm_minigbm_celadon.so
+test -s system/vendor/lib64/hw/audio.primary.x86_celadon.so
 grep -q 'set_property ro.hardware.vulkan intel_hasvk' "$hal"
-sed '/^on early-init$/a\    export MESA_LOADER_DRIVER_OVERRIDE crocus' "$rc" > ../patched
+cp "$rc" ../patched
 # Register these triggers before Bliss's synchronous init.sh bootcomplete
 # action, which can occupy init for over 90 seconds on a fresh GApps boot.
 # Android init writes the real completion state to the VM serial port.
-# Diagnostics are enabled only by the QEMU menu entry.
+# Diagnostics are enabled for the CPU graphics entries.
 cat > "$rc" <<'EOF'
+
+on early-init && property:ro.boot.bliss_intel=1
+    export MESA_LOADER_DRIVER_OVERRIDE crocus
 
 on property:sys.boot_completed=1
     exec_background u:r:init:s0 media_rw media_rw -- /system/bin/sh /system/etc/bliss-gallery.sh copy
@@ -64,20 +76,14 @@ on property:sys.boot_completed=1 && property:ro.adb.secure=1
     setprop service.adb.tcp.port 5555
     restart adbd
 
-on property:ro.boot.bliss_ci=1 && property:init.svc.logd=running
-    start bliss-ci-logcat
-
 on property:ro.boot.bliss_safe=1 && property:init.svc.logd=running
     start bliss-ci-logcat
 
-service bliss-ci-logcat /system/bin/logcat -b all -v threadtime -f /dev/ttyS0 BlissGallery:I ActivityTaskManager:I AndroidRuntime:E *:W
+service bliss-ci-logcat /system/bin/logcat -b all -v threadtime -f /dev/ttyS0 BlissGallery:I BlissMedia:I ActivityTaskManager:I AndroidRuntime:E *:W
     class late_start
     disabled
     oneshot
     seclabel u:r:init:s0
-
-on property:ro.boot.bliss_ci=1 && property:sys.boot_completed=1
-    write /dev/ttyS1 "BLISS_CI sys.boot_completed=1"
 
 on property:ro.boot.bliss_safe=1 && property:sys.boot_completed=1
     write /dev/ttyS1 "BLISS_CI sys.boot_completed=1"

@@ -33,7 +33,7 @@ done
 test "$#" -eq "$expected"
 log -t BlissGallery "visible=$expected"
 content call --uri content://media --method scan_volume --arg external_primary
-if [ "$(getprop ro.boot.bliss_ci)" = 1 ]; then
+if [ "$(cat /sys/class/dmi/id/product_name)" = "Bliss CI" ]; then
     am start --user 0 -a android.intent.action.MAIN -c android.intent.category.HOME \
         -n com.android.launcher3/.uioverrides.QuickstepLauncher
 fi
@@ -44,6 +44,9 @@ for _ in $(seq 1 30); do
     if [ "$count" -eq "$expected" ]; then
         log -t BlissGallery "adb=$(getprop init.svc.adbd) port=$(getprop service.adb.tcp.port) secure=$(getprop ro.adb.secure)"
         log -t BlissGallery "indexed=$count timeout=$(settings get system screen_off_timeout)"
+        if [ "$(cat /sys/class/dmi/id/product_name)" = "Bliss CI" ]; then
+            CLASSPATH=/system/etc/bliss-media-check/check.jar app_process /system/bin BlissMediaCheck
+        fi
         exit 0
     fi
     sleep 2

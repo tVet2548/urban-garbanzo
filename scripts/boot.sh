@@ -1,9 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
-common='root=/dev/ram0 quiet SRC= DATA='
-dell="$common VIRT_WIFI=1 GRALLOC=gbm HWC=drm FORCE_GLES=3.0"
-vm="root=/dev/ram0 SRC= DATA= nomodeset androidboot.bliss_ci=1 console=ttyS0,115200 console=tty0"
-safe="$common VIRT_WIFI=1 nomodeset androidboot.bliss_safe=1 console=ttyS0,115200 console=tty0"
+# Keep rendering and decoding independent. Use AOSP's software Codec2
+# decoders, and keep FFmpeg from assuming VA-API or DRM buffer sharing.
+common='root=/dev/ram0 SRC= DATA= CODEC2_LEVEL=4 FFMPEG_HWACCEL_DISABLE=1'
+cpu="$common nomodeset androidboot.bliss_safe=1 console=ttyS0,115200 console=tty0"
+intel="$common quiet VIRT_WIFI=1 GRALLOC=minigbm HWC=drm_minigbm_celadon androidboot.bliss_intel=1"
+audio="$cpu AUDIO_PRIMARY=x86_celadon"
+cpu_title='Bliss Live - CPU Graphics'
+intel_title='Bliss Live - Intel Graphics (Trial)'
+audio_title='Bliss Live - CPU + Alternate Audio'
 cat > grub.cfg <<EOF
 set default=0
 set timeout=3
@@ -26,17 +31,16 @@ if loadfont \$vimix/dejavu_sans_16.pf2; then
     set theme=\$vimix/theme.txt
     export theme
 fi
-menuentry 'Dell 7010 SFF Live' --class android {
-    linux /kernel $dell \$src
+menuentry '$cpu_title' --class android {
+    linux /kernel $cpu \$src
     initrd /initrd.img
 }
-menuentry 'QEMU Sandbox Test' --class linux {
-    linux /kernel $vm \$src
+menuentry '$intel_title' --class android {
+    linux /kernel $intel \$src
     initrd /initrd.img
 }
-menuentry 'Dell 7010 Live - safe graphics' --class android {
-    set gfxpayload=keep
-    linux /kernel $safe \$src
+menuentry '$audio_title' --class android {
+    linux /kernel $audio \$src
     initrd /initrd.img
 }
 EOF
@@ -47,19 +51,19 @@ serial 0 115200
 default menu.c32
 timeout 30
 menu title Bliss OS 16 Live
-label dell
-    menu label Dell 7010 SFF Live
+label cpu
+    menu label $cpu_title
     menu default
     kernel /kernel
-    append initrd=/initrd.img $dell
-label sandbox
-    menu label QEMU Sandbox Test
+    append initrd=/initrd.img $cpu
+label intel
+    menu label $intel_title
     kernel /kernel
-    append initrd=/initrd.img $vm
-label safe
-    menu label Dell 7010 Live - safe graphics
+    append initrd=/initrd.img $intel
+label audio
+    menu label $audio_title
     kernel /kernel
-    append initrd=/initrd.img $safe
+    append initrd=/initrd.img $audio
 EOF
 
 # Keep original initramfs metadata; replace just init with a final newc entry.

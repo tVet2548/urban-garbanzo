@@ -22,6 +22,7 @@ fi
 truncate -s +512M image/system.img
 e2fsck -pf image/system.img || [[ $? == 1 ]]
 resize2fs image/system.img
+bash "$scripts/media-fixtures.sh"
 bash "$scripts/boot.sh"
 sudo bash "$scripts/system.sh"
 mksquashfs image system.sfs -noappend -comp zstd -Xcompression-level 6 -processors 2 -no-progress

@@ -58,10 +58,6 @@ if (( ! found )); then
     echo 'UEFI did not show the GRUB menu from the USB image' >&2
     exit 1
 fi
-monitor 'sendkey down'
-sleep .2
-monitor 'sendkey down'
-sleep .2
 monitor "screendump $prefix-selected.ppm"
 ffmpeg -nostdin -loglevel error -y -i "$prefix-selected.ppm" "$prefix-selected.png"
 monitor 'sendkey ret'

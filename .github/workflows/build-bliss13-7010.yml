@@ -27,6 +27,8 @@ jobs:
           sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=20 install -y --no-install-recommends p7zip-full squashfs-tools erofs-utils \
             acl cpio grub-common xorriso qemu-system-x86 seabios socat ffmpeg ovmf python3-pil
           mkdir live
+      - name: Install SDK tools for the media smoke test
+        run: sdkmanager "platforms;android-33" "build-tools;34.0.0"
       - name: Remaster and verify both boot catalogs
         working-directory: live
         run: bash ../scripts/build.sh

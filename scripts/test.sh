@@ -13,7 +13,7 @@ test ! -e "$socket"
 monitor() {
     printf '%s\n' "$1" | socat -T 2 - "UNIX-CONNECT:$socket" > monitor.log
 }
-qemu-system-x86_64 "${accel[@]}" -machine q35 -cpu IvyBridge -smp 4 -m "$memory" \
+qemu-system-x86_64 "${accel[@]}" -machine q35 -smbios 'type=1,product=Bliss CI' -cpu IvyBridge -smp 4 -m "$memory" \
     -vga none -device virtio-vga -nic user,model=e1000e -display none \
     -cdrom bliss13-7010-ultimate.iso -boot d -no-reboot -serial file:serial.log -serial file:boot-state.log \
     -monitor unix:/dev/shm/qemu.sock,server,nowait &
@@ -22,12 +22,10 @@ trap 'kill "$pid" 2>/dev/null || true; wait "$pid" || true' EXIT
 # Wait for ISOLINUX to paint the actual menu before sending keystrokes.
 for ((i=0; i<300; i++)); do
     kill -0 "$pid"
-    if grep -aq 'QEMU Sandbox' serial.log 2>/dev/null; then break; fi
+    if grep -aq 'Bliss Live - CPU Graphics' serial.log 2>/dev/null; then break; fi
     sleep .1
 done
-grep -aq 'QEMU Sandbox' serial.log
-monitor 'sendkey down'
-sleep .25
+grep -aq 'Bliss Live - CPU Graphics' serial.log
 monitor 'sendkey ret'
 start=$SECONDS
 for mark in 30 60 90 120 150 180; do
@@ -45,3 +43,4 @@ if [[ $(<boot-state.log) != "BLISS_CI sys.boot_completed=1" ]]; then
     exit 1
 fi
 grep -aF "BlissGallery: indexed=$(wc -l < wallpapers.txt) timeout=2147483647" serial.log
+grep -aE 'BlissMedia: PASS video=c2\.android\.[^ ]+ audio=c2\.android\.[^ ]+ gif=animated' serial.log
