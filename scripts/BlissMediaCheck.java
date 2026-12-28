@@ -33,7 +33,7 @@ public final class BlissMediaCheck {
             if (format == null) throw new IllegalStateException("Missing " + mime);
             // Check the decoder Android would choose for this stream, including its rank.
             String selected = new MediaCodecList(MediaCodecList.REGULAR_CODECS).findDecoderForFormat(format);
-            if (selected == null || !selected.startsWith("c2.ffmpeg.")) {
+            if (selected == null || !selected.startsWith("OMX.ffmpeg.")) {
                 throw new IllegalStateException("Expected vendor FFmpeg for " + mime + ", got " + selected);
             }
             codec = MediaCodec.createByCodecName(selected);
@@ -113,9 +113,11 @@ public final class BlissMediaCheck {
     }
 
     public static void main(String[] args) throws Exception {
-        String video = decode("video/avc");
-        String audio = decode("audio/mp4a-latm");
         checkGif();
+        Log.i("BlissMedia", "GIF frame change OK");
+        String audio = decode("audio/mp4a-latm");
+        Log.i("BlissMedia", "AAC decode OK: " + audio);
+        String video = decode("video/avc");
         Log.i("BlissMedia", "PASS video=" + video + " audio=" + audio + " gif=animated");
     }
 }

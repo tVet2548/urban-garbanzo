@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 # Keep rendering and decoding independent. Prefer Bliss's vendor FFmpeg
-# Codec2 decoders: the AOSP swcodec process cannot load this image's mapper.
-common='root=/dev/ram0 SRC= DATA= CODEC2_LEVEL=4 FFMPEG_CODEC2_PREFER=1 FFMPEG_HWACCEL_DISABLE=1'
+# OMX decoders and use their fallback output layout. The CPU profile's
+# allocator has refused Codec2 YV12 graphics buffers.
+common='root=/dev/ram0 SRC= DATA= CODEC2_LEVEL=0 FFMPEG_OMX_CODEC=1 OMX_NO_YUV420=1 FFMPEG_HWACCEL_DISABLE=1'
 cpu="$common nomodeset androidboot.bliss_safe=1 console=ttyS0,115200 console=tty0"
 intel="$common quiet VIRT_WIFI=1 GRALLOC=minigbm HWC=drm_minigbm_celadon androidboot.bliss_intel=1"
 audio="$cpu AUDIO_PRIMARY=x86_celadon"

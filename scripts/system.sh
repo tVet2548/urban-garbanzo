@@ -52,7 +52,9 @@ hal=system/etc/init.sh
 grep -q '^on early-init$' "$rc"
 # shellcheck disable=SC2016 # Match the literal stock Android shell expression.
 grep -Fq 'set_property debug.stagefright.ccodec $CODEC2_LEVEL' "$hal"
-grep -Fq 'set_property debug.ffmpeg-codec2.rank 0' "$hal"
+grep -Fq 'set_property media.sf.omx-plugin libffmpeg_omx.so' "$hal"
+grep -Fq 'set_property ro.yuv420.disable true' "$hal"
+test -s system/vendor/lib64/libffmpeg_omx.so
 grep -Fq 'set_property media.sf.hwaccel 0' "$hal"
 # shellcheck disable=SC2016 # Match the literal stock Android shell expression.
 grep -Fq 'set_property ro.hardware.audio.primary ${AUDIO_PRIMARY:-x86}' "$hal"
