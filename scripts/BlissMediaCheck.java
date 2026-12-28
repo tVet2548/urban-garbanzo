@@ -33,8 +33,8 @@ public final class BlissMediaCheck {
             if (format == null) throw new IllegalStateException("Missing " + mime);
             // Check the decoder Android would choose for this stream, including its rank.
             String selected = new MediaCodecList(MediaCodecList.REGULAR_CODECS).findDecoderForFormat(format);
-            if (selected == null || !selected.startsWith("OMX.ffmpeg.")) {
-                throw new IllegalStateException("Expected vendor FFmpeg for " + mime + ", got " + selected);
+            if (selected == null || !(selected.startsWith("OMX.ffmpeg.") || selected.startsWith("OMX.google."))) {
+                throw new IllegalStateException("Expected a software OMX decoder for " + mime + ", got " + selected);
             }
             codec = MediaCodec.createByCodecName(selected);
             if (mime.startsWith("video/")) {

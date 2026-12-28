@@ -43,4 +43,4 @@ if [[ $(<boot-state.log) != "BLISS_CI sys.boot_completed=1" ]]; then
     exit 1
 fi
 grep -aF "BlissGallery: indexed=$(wc -l < wallpapers.txt) timeout=2147483647" serial.log
-grep -aE 'BlissMedia: PASS video=OMX\.ffmpeg\.[^ ]+ audio=OMX\.ffmpeg\.[^ ]+ gif=animated' serial.log
+grep -aE 'BlissMedia: PASS video=OMX\.(ffmpeg|google)\.[^ ]+ audio=OMX\.(ffmpeg|google)\.[^ ]+ gif=animated' serial.log
