@@ -25,10 +25,25 @@ jobs:
         run: |
           sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=20 update
           sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=20 install -y --no-install-recommends p7zip-full squashfs-tools erofs-utils \
-            acl cpio grub-common xorriso qemu-system-x86 seabios socat ffmpeg ovmf python3-pil
+            acl cpio grub-common xorriso qemu-system-x86 seabios socat ffmpeg ovmf python3-pil \
+            default-jdk-headless unzip
           mkdir live
       - name: Install SDK tools for the media smoke test
-        run: sdkmanager "platforms;android-33" "build-tools;34.0.0"
+        run: |
+          sdk="$RUNNER_TEMP/bliss-android-sdk"
+          mkdir -p "$sdk/platforms" "$sdk/build-tools"
+          cd "$sdk"
+          curl -fsSL --retry 3 --max-time 120 https://dl.google.com/android/repository/platform-33-ext3_r03.zip -o platform.zip
+          curl -fsSL --retry 3 --max-time 120 https://dl.google.com/android/repository/build-tools_r34-linux.zip -o tools.zip
+          sha256sum -c <<'EOF'
+          b32b10f787867987f03ae8e101d217e053a9065b7136379fb353b388379aed1d  platform.zip
+          e858c4b60069d0431051b225d384413b1643e1289b00a4825aed347f25bd510f  tools.zip
+          EOF
+          unzip -q platform.zip 'android-13/android.jar'
+          unzip -q tools.zip
+          mv android-13 platforms/android-33
+          mv android-14 build-tools/34.0.0
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
       - name: Remaster and verify both boot catalogs
         working-directory: live
         run: bash ../scripts/build.sh
