@@ -2,7 +2,6 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Movie;
 import android.media.MediaCodec;
-import android.media.MediaCodecInfo;
 import android.media.MediaCodecList;
 import android.media.MediaExtractor;
 import android.media.MediaFormat;
@@ -28,16 +27,12 @@ public final class BlissMediaCheck {
                 }
             }
             if (format == null) throw new IllegalStateException("Missing " + mime);
-            // Exercise Android's own fallback rather than decoding on the CI host.
-            for (MediaCodecInfo info : new MediaCodecList(MediaCodecList.REGULAR_CODECS).getCodecInfos()) {
-                if (!info.isEncoder() && info.isSoftwareOnly() &&
-                        java.util.Arrays.asList(info.getSupportedTypes()).contains(mime) &&
-                        info.getName().startsWith("c2.android.")) {
-                    codec = MediaCodec.createByCodecName(info.getName());
-                    break;
-                }
+            // Check the decoder Android would choose for this stream, including its rank.
+            String selected = new MediaCodecList(MediaCodecList.REGULAR_CODECS).findDecoderForFormat(format);
+            if (selected == null || !selected.startsWith("c2.ffmpeg.")) {
+                throw new IllegalStateException("Expected vendor FFmpeg for " + mime + ", got " + selected);
             }
-            if (codec == null) throw new IllegalStateException("No AOSP CPU decoder for " + mime);
+            codec = MediaCodec.createByCodecName(selected);
             codec.configure(format, null, null, 0);
             codec.start();
             String name = codec.getName();
