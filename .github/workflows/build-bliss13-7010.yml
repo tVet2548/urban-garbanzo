@@ -26,8 +26,13 @@ jobs:
           sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=20 update
           sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=20 install -y --no-install-recommends p7zip-full squashfs-tools erofs-utils \
             acl cpio grub-common xorriso qemu-system-x86 seabios socat ffmpeg ovmf python3-pil \
-            default-jdk-headless unzip
+            unzip
           mkdir live
+      - name: Set up Java for the Android media test
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
       - name: Install SDK tools for the media smoke test
         run: |
           sdk="$RUNNER_TEMP/bliss-android-sdk"
@@ -61,6 +66,7 @@ jobs:
           sudo setfacl -m "u:$(id -un):rw" /dev/kvm
           bash ../scripts/usb2-test.sh
       - name: Diagnose USB boot with the previously tested virtual GPU
+        id: usb2_virtio
         if: ${{ !cancelled() && steps.usb2_std.outcome == 'failure' }}
         working-directory: live
         run: |
@@ -83,6 +89,17 @@ jobs:
             live/usb2-*-result.txt
             live/source.txt
             live/catalog.txt
+          retention-days: 7
+      - name: Upload Dell trial ISO after the virtual GPU USB test passes
+        if: ${{ !cancelled() && steps.usb2_virtio.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: bliss13-7010-dell-trial
+          path: |
+            live/bliss13-7010-ultimate.iso
+            live/bliss13-7010-ultimate.iso.sha256
+          compression-level: 0
+          if-no-files-found: error
           retention-days: 7
       - uses: actions/upload-artifact@v4
         with:
