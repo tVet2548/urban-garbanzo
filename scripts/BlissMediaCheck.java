@@ -1,6 +1,9 @@
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Movie;
+import android.graphics.ImageFormat;
+import android.media.Image;
+import android.media.ImageReader;
 import android.media.MediaCodec;
 import android.media.MediaCodecList;
 import android.media.MediaExtractor;
@@ -15,6 +18,7 @@ public final class BlissMediaCheck {
     private static String decode(String mime) throws Exception {
         MediaExtractor extractor = new MediaExtractor();
         MediaCodec codec = null;
+        ImageReader surface = null;
         try {
             extractor.setDataSource(DIR + "sample.mp4");
             MediaFormat format = null;
@@ -33,7 +37,11 @@ public final class BlissMediaCheck {
                 throw new IllegalStateException("Expected vendor FFmpeg for " + mime + ", got " + selected);
             }
             codec = MediaCodec.createByCodecName(selected);
-            codec.configure(format, null, null, 0);
+            if (mime.startsWith("video/")) {
+                surface = ImageReader.newInstance(format.getInteger(MediaFormat.KEY_WIDTH),
+                        format.getInteger(MediaFormat.KEY_HEIGHT), ImageFormat.YUV_420_888, 4);
+            }
+            codec.configure(format, surface == null ? null : surface.getSurface(), null, 0);
             codec.start();
             String name = codec.getName();
             MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
@@ -55,10 +63,16 @@ public final class BlissMediaCheck {
                 }
                 int index = codec.dequeueOutputBuffer(info, 10_000);
                 if (index >= 0) {
-                    if (info.size > 0) outputs++;
-                    codec.releaseOutputBuffer(index, false);
-                    if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
-                        if (outputs < 2) throw new IllegalStateException("Too little decoded output for " + mime);
+                    boolean eos = (info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0;
+                    if (surface == null && info.size > 0) outputs++;
+                    codec.releaseOutputBuffer(index, surface != null && !eos);
+                    if (surface != null) {
+                        // The surface owns the video data; a MediaCodec output buffer
+                        // can have size zero even when it produces a real frame.
+                        outputs += readFrames(surface, eos ? 1000 : 30);
+                    }
+                    if (eos) {
+                        if (outputs < 2) throw new IllegalStateException(name + " produced only " + outputs + " samples");
                         return name;
                     }
                 }
@@ -66,8 +80,21 @@ public final class BlissMediaCheck {
             throw new IllegalStateException("Decoder timeout for " + mime);
         } finally {
             if (codec != null) codec.release();
+            if (surface != null) surface.close();
             extractor.release();
         }
+    }
+
+    private static int readFrames(ImageReader surface, long waitMs) throws InterruptedException {
+        int frames = 0;
+        long deadline = android.os.SystemClock.elapsedRealtime() + waitMs;
+        do {
+            try (Image frame = surface.acquireNextImage()) {
+                if (frame != null && frame.getPlanes()[0].getBuffer().hasRemaining()) frames++;
+            }
+            Thread.sleep(5);
+        } while (android.os.SystemClock.elapsedRealtime() < deadline);
+        return frames;
     }
 
     @SuppressWarnings("deprecation")
