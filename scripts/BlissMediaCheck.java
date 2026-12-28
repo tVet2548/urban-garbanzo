@@ -1,7 +1,7 @@
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Movie;
-import android.graphics.ImageFormat;
+import android.graphics.PixelFormat;
 import android.media.Image;
 import android.media.ImageReader;
 import android.media.MediaCodec;
@@ -39,7 +39,7 @@ public final class BlissMediaCheck {
             codec = MediaCodec.createByCodecName(selected);
             if (mime.startsWith("video/")) {
                 surface = ImageReader.newInstance(format.getInteger(MediaFormat.KEY_WIDTH),
-                        format.getInteger(MediaFormat.KEY_HEIGHT), ImageFormat.YUV_420_888, 4);
+                        format.getInteger(MediaFormat.KEY_HEIGHT), PixelFormat.RGB_565, 4);
             }
             codec.configure(format, surface == null ? null : surface.getSurface(), null, 0);
             codec.start();
